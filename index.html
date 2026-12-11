@@ -1,0 +1,260 @@
+<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Calcul du fer à commander</title>
+<meta name="claude:search" content="Prototype de calcul du fer à commander pour un chantier. Il lit des plans (PDF, photo, scan, avec lecture par IA) ou charge des listes d’armatures (longrines, fondation de pylône), calcule les barres de 12 m avec leurs chutes, puis propose de réutiliser les chutes. Il donne aussi béton, sable et gravier, produit un rapport PDF et enregistre ou recharge des projets. Outil de métré de ferraillage."><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#edf0f3;--card:#fff;--ink:#17202a;--mut:#5b6773;--bd:#d5dbe1;--acc:#1f5fa6;--soft:#eaf1fa;--ok:#157347;--warn:#b25e12;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171b;--card:#1b2227;--ink:#e8edf1;--mut:#9aa7b1;--bd:#2f3a42;--acc:#79afe6;--soft:#202d3a;--ok:#5cc58a;--warn:#e3a46e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12171b;--card:#1b2227;--ink:#e8edf1;--mut:#9aa7b1;--bd:#2f3a42;--acc:#79afe6;--soft:#202d3a;--ok:#5cc58a;--warn:#e3a46e;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--card)}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 18px}
+.tt{font-size:17px;font-weight:700}.s2{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+main{max-width:1040px;margin:0 auto;padding:6px 16px 60px}
+.grp{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--acc);font-weight:700;margin:24px 4px 8px}
+h2{font-size:16px;margin:0 0 12px;font-weight:650}p.s{color:var(--mut);margin:0 0 14px;max-width:72ch}
+section{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:0 1px 2px rgba(20,30,40,.06)}
+.cmp .row{display:grid;grid-template-columns:160px 1fr;align-items:center;gap:8px}.cmp .l{color:var(--mut);font-size:13px}
+.cmp .bar{height:32px;border-radius:6px;margin:5px 0;display:flex;align-items:center;padding:0 12px;color:#fff;font-weight:600;white-space:nowrap;min-width:96px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}label{display:block;font-size:13px;color:var(--mut)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:7px 9px;width:100%;min-height:38px;margin-top:3px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--bd);font-size:14px}th{color:var(--mut);font-weight:600;font-size:12.5px}th:first-child,td:first-child{text-align:left}
+tr:nth-child(even) td{background:color-mix(in srgb,var(--bg) 45%,transparent)}
+.sc{overflow-x:auto;max-width:100%}.sc.h{max-height:300px;overflow-y:auto}.sc.h th{position:sticky;top:0;background:var(--card)}td input{padding:3px 6px;width:84px;text-align:right;min-height:32px;margin:0}td select{min-height:32px;margin:0}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 14px;min-height:38px}button:hover{border-color:var(--acc)}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+details{margin-top:8px}details>summary{cursor:pointer;font-weight:600;color:var(--acc);padding:6px 0}
+.pr{display:grid;grid-template-columns:24px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd);align-items:start}.pr.off{opacity:.55}.pr small{color:var(--mut);display:block}.sv{color:var(--ok);font-weight:600;white-space:nowrap}
+.pr input{min-height:0;width:auto;margin:3px 0 0}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#tb.noopt td:nth-child(n+7),#tb.noopt th:nth-child(n+7){display:none}
+@media(max-width:640px){.cmp .row{grid-template-columns:1fr}header.top{padding:8px 12px;flex-wrap:nowrap}.tt{font-size:15px}.s2{font-size:12px}#rp2{padding:6px 10px;min-height:34px;white-space:nowrap}td{white-space:nowrap}main{padding:4px 10px 50px}section{padding:14px}}
+:root{--dat:#2563b0;--datbg:#edf3fb;--res:#1c7d4f;--resbg:#ecf7f0;--edt:#b7791f;--edtbg:#fff5df}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--dat:#79afe6;--datbg:#1b2938;--res:#5cc58a;--resbg:#192a21;--edt:#e3a46e;--edtbg:#33291b}}
+:root[data-theme="dark"]{--dat:#79afe6;--datbg:#1b2938;--res:#5cc58a;--resbg:#192a21;--edt:#e3a46e;--edtbg:#33291b}
+section.dat{border-left:6px solid var(--dat);background:linear-gradient(var(--datbg),var(--card) 110px)}
+section.res{border-left:6px solid var(--res);background:linear-gradient(var(--resbg),var(--card) 110px)}
+section.dat h2{color:var(--dat)}section.res h2{color:var(--res)}
+.grp.dat{color:var(--dat)}.grp.res{color:var(--res)}.grp::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:currentColor}
+.dat input:not([type=checkbox]),.dat select{border-color:color-mix(in srgb,var(--dat) 40%,var(--bd));background:color-mix(in srgb,var(--datbg) 70%,var(--card))}
+.res input:not([type=checkbox]){border-color:var(--edt);background:var(--edtbg)}
+.leg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.chip{font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 11px;border:1px solid}
+.chip.dat{color:var(--dat);background:var(--datbg);border-color:var(--dat)}.chip.res{color:var(--res);background:var(--resbg);border-color:var(--res)}.chip.edt{color:var(--edt);background:var(--edtbg);border-color:var(--edt)}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script></head><body><header class="top"><div><div class="tt">Calcul du fer à commander</div><div class="s2" id="hs"></div></div><button class="p" id="rp2">Rapport PDF</button></header><main>
+<div class="grp dat">Données du projet</div>
+<p class="s">Remplis les paramètres, charge tes plans (PDF ou saisie manuelle), puis lis les résultats en bas de page. Vérifie toujours les lignes lues avant de commander.</p>
+<p class="leg"><span class="chip dat">Données saisies</span><span class="chip res">Résultats calculés</span><span class="chip edt">Cases à remplir dans les résultats</span></p>
+<section class="dat"><h2>Projet</h2><div class="g"><label>Nom du projet<input id="PN" value="Mon projet"></label></div><p style="margin-top:10px"><button class="p" id="ps">Enregistrer sur cet appareil</button> <button id="pdw">Télécharger le fichier projet</button> <label style="display:inline-block;margin-left:8px">Ouvrir un fichier projet <input id="pf" type="file" accept=".json,application/json" style="width:auto"></label></p><p class="s" id="pm"></p><div class="sc"><table id="pj"></table></div></section>
+<section class="dat"><h2>Paramètres</h2><div class="g">
+<label>Longueur d’une barre (m)<input id="C" type="number" step="0.5" value="12"></label>
+<label>Prix du fer (FCFA/kg)<input id="P" type="number" value="580"></label>
+<label>Volume de béton (m³)<input id="V" type="number" step="0.1" value="6.3"></label>
+<label>Dosage du béton<select id="D"><option value="3">150 kg (3 sacs/m³)</option><option value="5">250 kg (5 sacs/m³)</option><option value="7" selected>350 kg (7 sacs/m³)</option></select></label><label>Plans d’exemple<select id="S"><option value="long">Longrines (17 pages)</option><option value="pyl">Fondation de pylône 48 m</option></select></label><label>Optimiser la commande (réutiliser les chutes)<select id="M"><option value="o" selected>Oui</option><option value="b">Non</option></select></label><label>Poids des barres<select id="PM"><option value="c" selected>Commerciaux (100 kg ÷ barres)</option><option value="r">Réels (théoriques)</option></select></label><label>Exemplaires de l’ensemble des plans<input id="FN" type="number" min="1" step="1" value="1"></label></div><details style="margin-top:10px"><summary>Nombre de barres pour 100 kg, par diamètre</summary><div class="sc"><table id="wt"></table></div></details></section>
+<section class="dat"><h2>Charger un ou plusieurs plans</h2><p class="s">Dépose un PDF, une photo ou un scan. Les PDF contenant du texte sont lus directement. Les autres (tableau dessiné, scan, photo) sont lus par l’IA de Claude, avec ton accord. Le fichier n’est jamais envoyé ailleurs.</p><p class="s" id="ai"></p><input id="pdf" type="file" accept="application/pdf,image/*" multiple aria-label="Choisir un ou plusieurs plans"><p><button id="stopai" hidden>Arrêter la lecture IA</button></p><p class="s" id="im" style="margin-top:8px"></p><div class="sc"><table id="pl"></table></div><p><button id="ad">Ajouter l’exemple choisi aux plans chargés</button></p><h3 style="font-size:15px;margin:14px 0 6px">Saisie manuelle</h3><div class="sc"><table id="mt"></table></div><p><button class="p" id="ma">Ajouter une ligne</button></p></section>
+<section class="dat"><h2>Armatures retenues pour le calcul</h2><div class="sc h"><table id="ln"></table></div>
+
+<p class="s" style="margin-top:10px"><button id="rs">Recharger l’exemple choisi</button></p></section>
+<div class="grp res">Résultats</div>
+<section class="res cmp"><h2>Fer à commander</h2><div id="cmp"></div></section>
+<section class="res"><h2>Quantités à commander : fer</h2><p class="s">Les quantités calculées sont des minimums. Saisis ce que tu commandes réellement : le rapport utilisera tes valeurs, et les valeurs calculées pour les cases laissées vides.</p><div class="sc"><table id="bc"></table></div><p style="margin-top:10px"><button id="pre">Pré-remplir avec les valeurs calculées</button> <button id="clr">Effacer mes quantités</button></p></section>
+<section class="res"><h2>Résultat par diamètre</h2><div class="sc"><table id="tb"></table></div></section>
+<section id="so" class="res"><h2>Réutilisation des chutes</h2><p class="s" id="pn"></p><details><summary id="ds">Voir le détail des propositions</summary><p class="s">Décoche une proposition pour la refuser : les suivantes sont recalculées.</p><div id="pr"></div></details></section>
+<section class="res"><h2>Quantités à commander : ciment, sable et gravier</h2><div id="bt"></div></section>
+<section class="res"><h2>Rapport</h2><p class="s">Télécharge un résumé en PDF : plans, paramètres, résultat par diamètre, bon de commande, propositions de réutilisation, chutes restantes et béton.</p><p><button class="p" id="rp">Télécharger le rapport PDF</button></p><p class="s" id="rpm"></p></section>
+</main><script>
+const RAW="L1àL4|1|6|12|1.01;L1àL4|4|10|2|4.12;L1àL4|2|10|2|3.44;L1àL4|5|6|11|1.01;L1àL4|3|10|2|2.29;L1àL4|7|10|2|4.49;L1àL4|10|10|2|4.75;L1àL4|8|10|2|4.48;L1àL4|11|6|19|1.01;L1àL4|6|10|2|5.8;L1àL4|9|10|2|0.93;L1àL4|13|10|2|0.57;L1àL4|14|6|5|1.01;L1àL4|12|10|2|1.69;L5|1|10|2|0.65;L5|4|6|19|0.82;L5|2|12|2|4.29;L5|3|10|2|4.15;L6àL7|1|10|2|0.68;L6àL7|4|10|2|7.61;L6àL7|2|10|2|1.2;L6àL7|5|6|20|0.81;L6àL7|3|10|2|7.65;L6àL7|6|6|16|0.81;L8|1|10|4|1.74;L8|2|6|8|0.82;L9|1|10|2|0.73;L9|4|10|2|4.88;L9|2|10|2|0.79;L9|5|6|18|1.02;L9|3|10|2|5.02;L10àL11|1|6|9|0.82;L10àL11|4|6|17|0.82;L10àL11|2|10|2|5.45;L10àL11|3|10|2|5.28;L12|1|10|4|2.78;L12|2|6|13|0.82;L13àL14|1|6|8|0.82;L13àL14|4|6|16|0.82;L13àL14|2|10|2|5.45;L13àL14|3|10|2|5.28;L15|1|10|2|0.7;L15|4|6|20|1.02;L15|2|10|2|4.97;L15|3|10|2|4.88;L16|1|10|2|0.65;L16|4|6|16|1.02;L16|2|10|2|5.11;L16|3|10|2|4.85;L17àL21|1|10|2|0.58;L17àL21|2|6|6|1.02;L17àL21|4|10|2|1.15;L17àL21|7|6|12|1.02;L17àL21|5|10|2|2.48;L17àL21|3|10|2|1.81;L17àL21|6|10|2|1.84;L17àL21|10|10|2|3.71;L17àL21|8|10|2|1.59;L17àL21|11|6|11|1.02;L17àL21|9|10|2|3.1;L17àL21|13|6|15|1.02;L17àL21|12|10|2|2.14;L17àL21|14|10|2|1.83;L17àL21|15|10|2|2.03;L17àL21|16|10|2|3.06;L17àL21|17|10|2|3.7;L17àL21|18|10|2|4.19;L17àL21|19|10|2|0.6;L17àL21|20|10|2|1.27;L17àL21|21|10|2|1.99;L17àL21|22|6|7|1.02;L22àL23|1|10|2|5.59;L22àL23|2|10|2|5.42;L22àL23|3|6|18|0.82;L22àL23|4|6|9|0.82;L24àL25|1|10|2|0.6;L24àL25|2|6|7|1.02;L24àL25|4|10|2|0.75;L24àL25|7|6|17|1.02;L24àL25|5|10|2|4.82;L24àL25|3|10|2|2.07;L24àL25|6|10|2|6.69;L26àL28|1|6|12|1.01;L26àL28|4|10|2|3.77;L26àL28|2|10|2|3.93;L26àL28|5|10|2|3.01;L26àL28|3|10|2|2.12;L26àL28|6|6|10|1.01;L26àL28|8|10|2|0.99;L26àL28|11|10|2|4.58;L26àL28|9|10|2|0.68;L26àL28|12|10|2|2.93;L26àL28|10|12|2|5.75;L26àL28|13|6|19|1.02;L29àL31|1|12|2|1.32;L29àL31|2|6|12|0.98;L29àL31|4|12|2|4.12;L29àL31|7|6|10|0.98;L29àL31|5|12|2|3.25;L29àL31|3|8|2|3.69;L29àL31|6|12|2|3.75;L29àL31|10|12|2|1.95;L29àL31|13|6|18|0.98;L29àL31|8|12|2|3.6;L29àL31|11|12|2|5.55;L29àL31|9|8|2|2.92;L29àL31|12|8|2|5.33;L32|1|10|2|5.32;L32|2|10|2|5.47;L32|3|6|26|1.02";const WT={6:.222,8:.395,10:.617,12:.888,14:1.208,16:1.578,20:2.466,25:3.853,32:6.313};const W={...WT},NB={6:37,8:21,10:13,12:9,14:6,16:5,20:3,25:2,32:1};function setW(){const c=$('PM')&&$('PM').value==='c';for(const d in WT)W[d]=c?100/NB[d]/12:WT[d]}
+let rows=[],rej=new Set(),info={};const $=i=>document.getElementById(i);
+const RAW2="Fondation 48 m|01|16|38|6.2;Fondation 48 m|02|16|38|6.2;Fondation 48 m|03|16|38|6.2;Fondation 48 m|04|16|38|6.2;Fondation 48 m|05|12|12|5.98;Fondation 48 m|06|12|11|2.61;Fondation 48 m|07|16|60|2.125;Fondation 48 m|08|8|30|2.35;Fondation 48 m|09|8|60|1.505";const SETS={long:[RAW,6.3],pyl:[RAW2,19.1]};
+const load=(k)=>{k=k||"long";rows=SETS[k][0].split(";").map(s=>{const a=s.split("|");return{b:a[0],p:a[1],d:+a[2],n:+a[3],L:+a[4]}});$("V").value=SETS[k][1];$("FN").value=1;rej=new Set();info={}};
+const f=(x,n=0)=>x.toLocaleString("fr-FR",{maximumFractionDigits:n,minimumFractionDigits:n});const r3=x=>Math.round(x*1000)/1000;
+const C=()=>+$("C").value||12;const FN=()=>Math.max(1,Math.round(+$("FN").value||1));
+const kk=(L)=>Math.max(1,Math.floor(C()/L+1e-9));
+function chutes(n,L){const k=kk(L),full=Math.floor(n/k),rest=n%k,o=Array(full).fill(r3(C()-k*L));if(rest)o.push(r3(C()-rest*L));return o.filter(c=>c>.001)}
+function calc(){
+ const X=rows.map((x,i)=>({...x,n:x.n*FN()*(x.mu||1),i,k:kk(x.L),bars:Math.ceil(x.n*FN()*(x.mu||1)/kk(x.L)),lock:false}));
+ const base=X.map(x=>x.bars);let stock=[];X.forEach(x=>chutes(x.n,x.L).forEach(l=>stock.push({l,o:x.i})));
+ const baseStock=stock.map(s=>({...s})),props=[];
+ [...X].sort((a,b)=>a.d-b.d||b.L-a.L).forEach(x=>{
+  if(x.lock||!x.bars||rej.has(x.i))return;
+  for(let r=x.bars;r>0;r--){const m=x.n-(x.bars-r)*x.k;if(m<=0)continue;
+   const st=stock.filter(s=>s.o!==x.i&&X[s.o].d===x.d).map(s=>({...s}));const used=[];let ok=true;
+   for(let j=0;j<m;j++){const c=st.filter(s=>s.l>=x.L-1e-9);if(!c.length){ok=false;break}
+    const s=c.reduce((a,b)=>a.l<=b.l?a:b);used.push({l:s.l,o:s.o});s.l=r3(s.l-x.L)}
+   if(!ok)continue;
+   stock=stock.filter(s=>X[s.o].d!==x.d).concat(st.filter(s=>s.l>.001)).filter(s=>s.o!==x.i);
+   used.forEach(u=>X[u.o].lock=true);x.bars-=r;x.n-=m;chutes(x.n,x.L).forEach(l=>stock.push({l,o:x.i}));
+   const p={i:x.i,d:x.d,L:x.L,m,r,used,kg:r*C()*W[x.d]};props.push(p);info[x.i]=p;break}
+ });
+ return{X,base,props,stock,baseStock}}
+function render(){
+ const{X,base,props,stock,baseStock}=calc();const ds=[...new Set(rows.map(x=>x.d))].sort((a,b)=>a-b);
+ let T={pose:0,b:0,o:0},BC=[];
+ $("tb").innerHTML="<tr><th>Ø</th><th>Pièces</th><th>Acier posé (kg)</th><th>Barres, calcul de base</th><th>Commande de base (kg)</th><th>Chutes de base (kg)</th><th>Barres après optimisation</th><th>Commande optimisée (kg)</th></tr>"+ds.map(d=>{
+  const R=rows.filter(x=>x.d===d),w=W[d]||0;const pce=R.reduce((s,x)=>s+x.n*FN()*(x.mu||1),0),pose=R.reduce((s,x)=>s+x.n*x.L*FN()*(x.mu||1),0)*w;
+  const bb=base.reduce((s,b,i)=>s+(rows[i].d===d?b:0),0),bo=X.reduce((s,x)=>s+(x.d===d?x.bars:0),0);
+  const ch=baseStock.filter(s=>X[s.o].d===d).reduce((s,c)=>s+c.l,0)*w;
+  T.pose+=pose;T.b+=bb*C()*w;T.o+=bo*C()*w;BC.push([d,bb,bo,w]);
+  return`<tr><td>${d}</td><td>${f(pce)}</td><td>${f(pose)}</td><td>${bb}</td><td>${f(bb*C()*w)}</td><td>${f(ch)}</td><td>${bo}</td><td><b>${f(bo*C()*w)}</b></td></tr>`}).join("");
+ LAST={b:T.b,o:T.o,pose:T.pose,n:props.length};const mx=Math.max(T.b,1),bar=(t,v,c)=>`<div class="row"><span class="l">${t}</span><div class="bar" style="width:${Math.max(v/mx*100,12)}%;background:${c}">${f(v)} kg</div></div>`;
+ const P=+$("P").value||0;
+ $("cmp").innerHTML=bar("Acier posé (plan)",T.pose,"#6b7780")+bar("Commande de base",T.b,"var(--warn)")+(OPT()?bar("Après optimisation",T.o,"var(--ok)"):"")+`<p class="s" style="margin:8px 0 0">${OPT()?`Économie : <b>${f(T.b-T.o)} kg</b> (${f((T.b-T.o)/mx*100)} %). Budget fer : ${f(T.b*P)} FCFA en base, ${f(T.o*P)} FCFA optimisé.`:`Budget fer : ${f(T.b*P)} FCFA.`}</p>`;
+ drawBc(BC);
+ const lab=i=>rows[i].b+" pos. "+rows[i].p;const rejL=[...rej].filter(i=>rows[i]);
+ const big=stock.filter(s=>s.l>=1),bigkg=big.reduce((s,c)=>s+c.l*(W[X[c.o].d]||0),0);
+ $("pn").textContent=props.length+" proposition(s) de réutilisation retenue(s). Chutes restantes d’au moins 1 m : "+big.length+" ("+f(bigkg)+" kg), à garder pour d’autres éléments.";
+ const card=(p,on)=>`<div class="pr ${on?"":"off"}"><input type="checkbox" data-i="${p.i}" ${on?"checked":""} aria-label="Accepter"><div>${lab(p.i)} (Ø${p.d}) : ${p.m} pièce(s) de ${f(p.L,2)} m<small>Dans les chutes : ${p.used.map(u=>f(u.l,2)+" m ("+lab(u.o)+")").join(", ")}</small></div><div class="sv">${on?"−":""}${p.r} barre(s), ${f(p.kg)} kg</div></div>`;
+ $("pr").innerHTML=props.map(p=>card(p,true)).join("")+rejL.map(i=>info[i]?card(info[i],false):"").join("")||"<p class=\"s\">Aucune proposition possible avec ces données.</p>";
+ drawMat();
+ $("ln").innerHTML="<tr><th>Poutre</th><th>Pos.</th><th>Ø</th><th>Nombre</th><th>Longueur (m)</th><th>Barres</th><th></th></tr>"+rows.map((x,i)=>`<tr><td>${x.pl?esc(x.pl)+' · ':''}${esc(x.b)}</td><td>${esc(x.p)}</td><td>${x.d}</td><td><input type="number" data-n="${i}" value="${x.n}"></td><td><input type="number" step="0.01" data-l="${i}" value="${x.L}"></td><td>${base[i]}</td><td><button data-x="${i}" aria-label="Supprimer la ligne">Supprimer</button></td></tr>`).join("")}
+document.addEventListener("change",e=>{const t=e.target,d=t.dataset;
+ if(d.i!==undefined){const i=+d.i;t.checked?rej.delete(i):rej.add(i)}
+ else if(d.n!==undefined){rows[d.n].n=Math.max(0,+t.value);rej=new Set();info={}}
+ else if(d.l!==undefined){rows[d.l].L=Math.max(.05,+t.value);rej=new Set();info={}}
+ render()});
+document.addEventListener("click",e=>{const d=e.target.dataset;if(d.x!==undefined){rows.splice(+d.x,1);rej=new Set();info={};render()}});
+const _ajout0=()=>{rows.push({b:$("aB").value,p:$("aP").value,d:+$("aD").value,n:+$("aN").value,L:+$("aL").value});rej=new Set();info={};render()};
+$("rs").onclick=()=>{load($("S").value);render()};$("S").onchange=()=>{load($("S").value);render()};["C","P","V","D","FN"].forEach(i=>$(i).oninput=()=>{if(i==="C"||i==="FN"){rej=new Set();info={}}render()});
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+async function importPdf(file){const im=$('im');im.textContent='Lecture du PDF…';
+ try{const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];let cur='',last=null,steel=0,beton=0;
+  for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent(),Ls={};
+   tc.items.forEach(t=>{const y=Math.round(t.transform[5]);(Ls[y]=Ls[y]||[]).push([t.transform[4],t.str])});
+   const txt=Object.keys(Ls).map(Number).sort((a,b)=>b-a).map(y=>Ls[y].sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join(' ')).join(' | ');
+   const m=txt.match(/Poutre +([A-Za-z0-9àé:]+)/);if(m)cur=m[1].replace(':','');
+   for(const a of txt.matchAll(/(?<![0-9])([0-9]+) +([0-9]+) ?HA *([0-9]+) +l=([0-9.]+)/g)){const l=a[4];out.push({b:cur||'Plan',p:a[1],d:+a[3],n:+a[2],L:l.includes('.')?+l:+l/100})}
+   if(!m||cur!==last){last=cur;for(const a of txt.matchAll(/Acier HA 500 = ([0-9.]+) kg/g))steel+=+a[1];for(const a of txt.matchAll(/= ([0-9.]+) m3/g))beton+=+a[1]}}
+  if(!out.length){im.textContent='Aucune armature de type « 4HA12 l=… » trouvée. Ce PDF n’a sans doute pas de texte exploitable (tableau dessiné en traits ou image) : utilise la saisie ci-dessous.';return}
+  rows=out;rej=new Set();info={};$('FN').value=1;if(beton)$('V').value=Math.round(beton*100)/100;render();
+  const net=out.reduce((s,x)=>s+x.n*x.L*(W[x.d]||0),0);
+  im.textContent=out.length+' lignes lues sur '+pdf.numPages+' page(s). Poids net lu : '+f(net,1)+' kg'+(steel?' ; poids indiqué sur le plan : '+f(steel,1)+' kg (écart '+f((net/steel-1)*100,1)+' %).':' ; aucun poids indiqué dans le plan à comparer.')+' Vérifie le tableau ci-dessous avant de commander.';
+ }catch(e){im.textContent='Lecture impossible : '+(e&&e.message?e.message:e)}}
+let plans=[],man=null;const esc=s=>String(s).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+function drawPlans(){$('pl').innerHTML=plans.length?'<tr><th>Plan</th><th>Lignes</th><th>Exemplaires</th><th>Inclus</th><th></th></tr>'+plans.map((p,i)=>`<tr><td>${esc(p.name)}</td><td>${p.rows.length}</td><td><input type='number' min='1' value='${p.mult}' data-pm='${i}' aria-label='Exemplaires'></td><td><input type='checkbox' data-po='${i}' ${p.on?'checked':''} aria-label='Inclure'></td><td><button data-pd='${i}'>Retirer</button></td></tr>`).join(''):'<tr><td>Aucun plan chargé.</td></tr>'}
+function rebuild(){rows=plans.filter(p=>p.on).flatMap(p=>p.rows.filter(x=>x.n>0&&x.L>0&&W[x.d]).map(x=>(x.mu=p.mult,x.pl=p.name,x)));const b=plans.filter(p=>p.on&&p.beton).reduce((s,p)=>s+p.beton*p.mult,0);if(b)$('V').value=Math.round(b*100)/100;rej=new Set();info={};drawPlans();render()}
+function setEx(k,add){const rs=SETS[k][0].split(';').map(s=>{const a=s.split('|');return{b:a[0],p:a[1],d:+a[2],n:+a[3],L:+a[4]}});if(!add)plans=[];plans.push({name:k==='long'?'Longrines (exemple)':'Fondation pylône 48 m (exemple)',rows:rs,mult:1,on:true,beton:SETS[k][1],ex:true});rebuild()}
+async function readPdf(file){const nm=file.name.slice(0,-4);try{const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];let cur='',last=null,steel=0,beton=0;
+ for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent(),Ls={};
+  tc.items.forEach(t=>{const y=Math.round(t.transform[5]);(Ls[y]=Ls[y]||[]).push([t.transform[4],t.str])});
+  const txt=Object.keys(Ls).map(Number).sort((a,b)=>b-a).map(y=>Ls[y].sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join(' ')).join(' | ');
+  const m=txt.match(/Poutre +([A-Za-z0-9àé:]+)/);if(m)cur=m[1].replace(':','');
+  for(const a of txt.matchAll(/(?<![0-9])([0-9]+) +([0-9]+) ?HA *([0-9]+) +l=([0-9.]+)/g)){const l=a[4];out.push({b:cur||'Plan',p:a[1],d:+a[3],n:+a[2],L:l.includes('.')?+l:+l/100})}
+  if(!m||cur!==last){last=cur;for(const a of txt.matchAll(/Acier HA 500 = ([0-9.]+) kg/g))steel+=+a[1];for(const a of txt.matchAll(/= ([0-9.]+) m3/g))beton+=+a[1]}}
+ if(!out.length)return{name:nm,err:'aucune armature de type « 4HA12 l=… » trouvée (texte non exploitable : tableau dessiné en traits ou image). Utilise la saisie manuelle.'};
+ return{name:nm,rows:out,beton,steel,net:out.reduce((s,x)=>s+x.n*x.L*(WT[x.d]||0),0)}}catch(e){return{name:nm,err:'lecture impossible ('+(e&&e.message?e.message:e)+')'}}}
+let SMP=null,SL=null,AC=null;
+(async()=>{try{SMP=window.claude?await claude.use('sample'):null;SL=SMP?await SMP.limits().catch(()=>null):null;if(SMP&&!(SL&&SL.images))SMP=null}catch(e){SMP=null}
+ $('ai').textContent=SMP?'Lecture par IA disponible : pour les PDF dessinés, les scans et les photos, avec ton accord. Elle utilise ton quota Claude.':'Lecture par IA indisponible ici : seuls les PDF contenant du texte sont lus automatiquement.'})();
+const P1="Voici une page d’un plan de ferraillage (béton armé), éventuellement pivotée. Repère les zones qui contiennent la liste des armatures : tableau de ferraillage, nomenclature, état des aciers (marque, diamètre, nombre, longueur). Réponds uniquement avec un JSON de la forme {\"zones\":[{\"x0\":0.1,\"y0\":0.2,\"x1\":0.4,\"y1\":0.6,\"rotation\":0}],\"plan_kg\":null,\"beton_m3\":null}. Les coordonnées sont des fractions de l’image entre 0 et 1. rotation = degrés (0, 90, 180 ou 270, sens horaire) dont il faut tourner la zone pour que le texte soit à l’endroit. plan_kg = poids total d’acier indiqué sur la page, beton_m3 = volume de béton indiqué, sinon null. Maximum 4 zones ; liste vide s’il n’y a aucun tableau d’armatures.";
+const P2="Ces images sont des morceaux, qui se chevauchent un peu, d’un même tableau de ferraillage. Extrais chaque ligne d’armature du tableau. Si une même marque (par exemple R1) apparaît sur plusieurs lignes, même avec des valeurs identiques, garde toutes ces lignes : ce n’est pas une erreur, elles s’additionnent. Ne supprime que les doublons dus au chevauchement des morceaux (une même ligne visible dans deux morceaux). Réponds uniquement avec un JSON {\"lignes\":[{\"element\":\"\",\"marque\":\"01\",\"diametre_mm\":16,\"nombre\":38,\"longueur_m\":6.2}]}. diametre_mm : diamètre en millimètres (T16, HA16, Ø16 valent 16). nombre : quantité totale de barres de cette marque. longueur_m : longueur de coupe d’une barre, convertie en mètres (une valeur en mm ou cm doit être convertie). element : nom de la poutre ou de l’élément si le tableau le précise, sinon une chaîne vide. N’invente rien : ignore une ligne dont le nombre, le diamètre ou la longueur est illisible.";
+function cnv(src,w,h,max){const s=Math.min(1,max/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c}
+const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q||.9));
+async function pageCanvases(file){const out=[];
+ if(file.type.startsWith('image/')){const bm=await createImageBitmap(file);out.push(cnv(bm,bm.width,bm.height,4200));return{cv:out,more:0}}
+ const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise,N=Math.min(pdf.numPages,8);
+ for(let i=1;i<=N;i++){const pg=await pdf.getPage(i),v1=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(4200/Math.max(v1.width,v1.height),4)}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;out.push(c)}
+ return{cv:out,more:pdf.numPages-N}}
+function crop(cv,z){const m=.02,x0=Math.max(0,+z.x0-m)*cv.width,y0=Math.max(0,+z.y0-m)*cv.height,x1=Math.min(1,+z.x1+m)*cv.width,y1=Math.min(1,+z.y1+m)*cv.height,w=Math.max(8,x1-x0),h=Math.max(8,y1-y0);
+ let c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,x0,y0,w,h,0,0,w,h);
+ const r=((+z.rotation||0)%360+360)%360;if(r){const d=document.createElement('canvas'),q=r%180;d.width=q?h:w;d.height=q?w:h;const x=d.getContext('2d');x.translate(d.width/2,d.height/2);x.rotate(r*Math.PI/180);x.drawImage(c,-w/2,-h/2);c=d}return c}
+function tiles(c,cap){const k=Math.min(cap,Math.max(1,Math.ceil(c.width*c.height/1250000)));let cols=Math.min(k,Math.max(1,Math.round(Math.sqrt(k*c.width/c.height)))),rows=Math.max(1,Math.floor(k/cols));const ov=.06,tw=c.width/cols,th=c.height/rows,out=[];
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const x0=Math.max(0,i*tw-ov*tw),y0=Math.max(0,j*th-ov*th),w=Math.min(c.width-x0,tw*(1+2*ov)),h=Math.min(c.height-y0,th*(1+2*ov)),t=document.createElement('canvas');t.width=w;t.height=h;t.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);out.push(t)}return out}
+async function aiRead(file,ctl,say){const P=await pageCanvases(file),rows=[],seen=new Set(),cap=Math.max(1,Math.min(4,SL.images.maxCount||1));let kg=0,bet=0,skipped=0;
+ for(let i=0;i<P.cv.length;i++){say('Lecture IA : page '+(i+1)+'/'+P.cv.length+', repérage du tableau…');
+  const loc=await SMP.json(P1,{images:await toBlob(cnv(P.cv[i],P.cv[i].width,P.cv[i].height,1500),.85),signal:ctl.signal,cache:false});
+  if(loc&&+loc.plan_kg>0)kg+=+loc.plan_kg;if(loc&&+loc.beton_m3>0)bet+=+loc.beton_m3;
+  const zs=(loc&&Array.isArray(loc.zones)?loc.zones:[]).filter(z=>z&&+z.x1>+z.x0&&+z.y1>+z.y0).slice(0,4);
+  for(let k=0;k<zs.length;k++){say('Lecture IA : page '+(i+1)+', tableau '+(k+1)+'/'+zs.length+'…');
+   const bl=await Promise.all(tiles(crop(P.cv[i],zs[k]),cap).map(t=>toBlob(t,.92)));
+   const res=await SMP.json(P2,{images:bl,signal:ctl.signal,cache:false});
+   (res&&Array.isArray(res.lignes)?res.lignes:[]).forEach(l=>{const d=+l.diametre_mm,n=+l.nombre,L=+l.longueur_m;if(!(WT[d]&&n>0&&L>0&&L<40)){skipped++;return}rows.push({b:String(l.element||'Plan'),p:String(l.marque||rows.length+1),d,n:Math.round(n),L})})}}
+ return{rows,steel:kg,beton:bet,skipped,more:P.more}}
+$('stopai').onclick=()=>{if(AC)AC.abort()};
+$('pdf').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const im=$('im'),msgs=[],say=s=>{im.textContent=s};AC=new AbortController();$('stopai').hidden=false;
+ for(const [i,fl] of fs.entries()){say('Fichier '+(i+1)+'/'+fs.length+' : '+fl.name);const isPdf=fl.type==='application/pdf'||/\.pdf$/i.test(fl.name);let r=null,ai=false;
+  if(isPdf)r=await readPdf(fl);
+  if(!r||r.err){if(!SMP){msgs.push(fl.name+' : '+(r?r.err+' ':'')+'La lecture par IA n’est pas disponible ici.');continue}
+   try{ai=true;const a=await aiRead(fl,AC,say);r=a.rows.length?{name:fl.name.replace(/\.[^.]+$/,''),rows:a.rows,beton:a.beton,steel:a.steel,net:a.rows.reduce((s,x)=>s+x.n*x.L*(WT[x.d]||0),0),skipped:a.skipped,more:a.more}:{name:fl.name,err:'l’IA n’a trouvé aucune armature exploitable.'}}
+   catch(err){const c=err&&err.code;msgs.push(fl.name+' : '+(c==='cancelled'?'lecture arrêtée.':c==='not_granted'?'accès à Claude refusé.':c==='rate_limited'?'limite d’usage atteinte, réessaie plus tard.':c==='images_unavailable'?'envoi d’images indisponible ici.':'lecture IA impossible ('+(c||(err&&err.message)||'erreur')+').'));if(c==='cancelled')break;continue}}
+  if(r.err){msgs.push(r.name+' : '+r.err);continue}
+  plans=plans.filter(p=>!p.ex);plans.push({name:r.name+(ai?' (lu par IA, à vérifier)':''),rows:r.rows,mult:1,on:true,beton:r.beton});
+  msgs.push(r.name+' : '+r.rows.length+' lignes'+(ai?' lues par IA':'')+', poids net '+f(r.net,1)+' kg'+(r.steel?', poids indiqué sur le plan '+f(r.steel,1)+' kg (écart '+f((r.net/r.steel-1)*100,1)+' %)':', pas de poids du plan à comparer')+(r.skipped?', '+r.skipped+' ligne(s) ignorée(s)':'')+(r.more>0?', '+r.more+' page(s) non lues (limite de 8 pages pour la lecture IA)':''))}
+ $('stopai').hidden=true;im.innerHTML=msgs.map(esc).join('<br>')+'<br>Vérifie les lignes avant de commander.';rebuild()};
+const _ancien2=()=>{const o=$('TX').value.split(String.fromCharCode(10)).map(s=>s.split(';')).filter(a=>a.length>=4&&+a[1]>0).map(a=>({b:'Saisie',p:a[0].trim(),d:+a[1],n:+a[2],L:+a[3].replace(',','.')}));
+ if(!o.length){$('im').textContent='Aucune ligne valide : écris marque;Ø;nombre;longueur.';return}plans=plans.filter(p=>!p.ex);plans.push({name:'Saisie manuelle',rows:o,mult:1,on:true});$('im').textContent=o.length+' ligne(s) importée(s).';rebuild()};
+const _ajout=()=>{let q=plans.find(z=>z.name==='Saisie');if(!q){q={name:'Saisie',rows:[],mult:1,on:true};plans.push(q)}q.rows.push({b:$('aB').value,p:$('aP').value,d:+$('aD').value,n:+$('aN').value,L:+$('aL').value});rebuild()};
+$('ad').onclick=()=>setEx($('S').value,true);$('S').onchange=()=>setEx($('S').value,false);$('rs').onclick=()=>setEx($('S').value,false);
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.pm!==undefined){plans[d.pm].mult=Math.max(1,Math.round(+e.target.value||1));rebuild()}else if(d.po!==undefined){plans[d.po].on=e.target.checked;rebuild()}});
+document.addEventListener('click',e=>{const d=e.target.dataset;if(d.pd!==undefined){if(plans[+d.pd]===man)man=null;plans.splice(+d.pd,1);drawMan();rebuild()}else if(d.x!==undefined){const r=rows[+d.x];plans.forEach(p=>{const j=p.rows.indexOf(r);if(j>=0)p.rows.splice(j,1)});drawPlans();drawMan()}},true);
+function drawMan(){const r=man?man.rows:[];$('mt').innerHTML='<tr><th>Marque</th><th>Ø (mm)</th><th>Nombre</th><th>Longueur (m)</th><th></th></tr>'+(r.length?r.map((x,i)=>`<tr><td><input value='${esc(x.p)}' data-mf='p' data-mi='${i}' aria-label='Marque'></td><td><select data-mf='d' data-mi='${i}' aria-label='Diamètre'>${[6,8,10,12,14,16,20,25,32].map(d=>`<option ${d===x.d?'selected':''}>${d}</option>`).join('')}</select></td><td><input type='number' min='0' value='${x.n}' data-mf='n' data-mi='${i}' aria-label='Nombre'></td><td><input type='number' min='0' step='0.01' value='${x.L}' data-mf='L' data-mi='${i}' aria-label='Longueur'></td><td><button data-md='${i}'>Supprimer</button></td></tr>`).join(''):'<tr><td colspan="5">Aucune ligne. Clique sur « Ajouter une ligne ».</td></tr>')}
+function manPlan(){if(!man||!plans.includes(man)){man={name:'Saisie manuelle',rows:[],mult:1,on:true};plans=plans.filter(p=>!p.ex);plans.push(man)}return man}
+$('ma').onclick=()=>{const m=manPlan();m.rows.push({b:'Saisie',p:String(m.rows.length+1).padStart(2,'0'),d:10,n:0,L:0});drawMan();rebuild()};
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.mf!==undefined&&man){const x=man.rows[+d.mi],v=e.target.value;x[d.mf]=d.mf==='p'?v:+v;rebuild()}else if((d.n!==undefined||d.l!==undefined)&&man)drawMan()});
+document.addEventListener('click',e=>{const d=e.target.dataset;if(d.md!==undefined&&man){man.rows.splice(+d.md,1);drawMan();rebuild()}});
+function makePdf(){const J=window.jspdf.jsPDF,doc=new J({unit:'mm',format:'a4'}),Cl=C(),P=+$('P').value||0,mo=$('M').value,Q=calc(),X=Q.X;
+ const pf=(x,n)=>f(x,n||0).split(String.fromCharCode(8239)).join(' ').split(String.fromCharCode(160)).join(' ');
+ let y=18;const L0=15,WD=180;
+ const T=(s,sz,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.splitTextToSize(String(s),WD).forEach(t=>{if(y>282){doc.addPage();y=18}doc.text(t,L0,y);y+=sz*0.42+2})};
+ const row=(cells,xs,b)=>{if(y>282){doc.addPage();y=18}doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(9);cells.forEach((c,i)=>doc.text(String(c),xs[i],y,{align:i?'right':'left'}));y+=1.6;doc.setDrawColor(190);doc.line(L0,y,L0+WD,y);y+=4.2};
+ const nm=i=>(rows[i].pl?rows[i].pl+' - ':'')+rows[i].b+' pos. '+rows[i].p;
+ const ds=[...new Set(rows.map(x=>x.d))].sort((a,b)=>a-b);
+ const S=ds.map(d=>{const w=W[d]||0,R=rows.filter(x=>x.d===d);return{d,w,pce:R.reduce((s,x)=>s+x.n*FN()*(x.mu||1),0),pose:R.reduce((s,x)=>s+x.n*x.L*FN()*(x.mu||1),0)*w,bb:Q.base.reduce((s,b,i)=>s+(rows[i].d===d?b:0),0),bo:X.reduce((s,x)=>s+(x.d===d?x.bars:0),0)}});
+ S.forEach(r=>{r.kb=r.bb*Cl*r.w;r.ko=r.bo*Cl*r.w});const sum=k=>S.reduce((s,r)=>s+r[k],0);
+ T('Rapport de calcul du fer à commander',16,1);T('Établi le '+new Date().toLocaleDateString('fr-FR')+'. Prototype : à vérifier avant toute commande.',9);y+=2;
+ T('Projet : '+($('PN').value||'sans nom'),11,1);T('Plans pris en compte',12,1);plans.filter(p=>p.on).forEach(p=>T('- '+p.name+' : '+p.rows.length+' ligne(s), '+p.mult+' exemplaire(s)',10));
+ y+=2;T('Paramètres',12,1);T('Barre commerciale de '+Cl+' m. Prix du fer : '+pf(P)+' FCFA/kg. Exemplaires de l’ensemble : '+FN()+'. Poids des barres : '+($('PM').value==='c'?'commerciaux (100 kg ÷ nombre de barres)':'réels (théoriques)')+'.',10);
+  const BR=bcRows(),anyFx=BR.some(r=>r.has);y+=2;T('Bon de commande par diamètre'+(mo==='o'&&!anyFx?' (après optimisation)':''),12,1);
+ const x2=[15,75,115,165];row(['Diamètre','Barres de '+Cl+' m','Poids (kg)','Montant (FCFA)'],x2,1);
+ BR.forEach(r=>row(['HA '+r.d,r.n,pf(r.kg),pf(r.mt)],x2));row(['Total',BR.reduce((s,r)=>s+r.n,0),pf(BR.reduce((s,r)=>s+r.kg,0)),pf(BR.reduce((s,r)=>s+r.mt,0))],x2,1);
+ 
+ y+=2;T('Matériaux à commander',12,1);T('Béton : '+pf(+$('V').value||0,1)+' m3.',10);matFinal().forEach(m=>T(m.nom+' : '+pf(m.n,Number.isInteger(m.n)?0:1)+' '+m.u+'.',10));
+ return doc.output('arraybuffer')}
+$('rp').onclick=async()=>{const m=$('rpm');try{if(!window.jspdf){m.textContent='Le module PDF n’est pas chargé.';return}
+ const dl=window.claude?await claude.use('downloads'):null,buf=makePdf(),name='rapport-fer-'+new Date().toISOString().slice(0,10)+'.pdf';
+ if(dl){await dl.save({filename:name,data:buf});m.textContent='Rapport enregistré.'}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove();m.textContent='Rapport généré.'}
+ }catch(e){m.textContent=e&&e.code==='declined'?'Téléchargement annulé.':'Impossible de générer le rapport : '+(e&&e.message?e.message:e)}};
+
+function drawW(){$('wt').innerHTML='<tr><th>Ø (mm)</th><th>Barres pour 100 kg</th><th>Poids commercial d’une barre de 12 m (kg)</th><th>Poids réel (kg)</th></tr>'+Object.keys(WT).map(d=>`<tr><td>${d}</td><td><input type='number' min='1' value='${NB[d]}' data-nb='${d}' aria-label='Barres pour 100 kg, diamètre ${d}'></td><td>${f(100/NB[d],2)}</td><td>${f(WT[d]*12,2)}</td></tr>`).join('')}
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.nb!==undefined){NB[d.nb]=Math.max(1,Math.round(+e.target.value||1));setW();drawW();rebuild()}});
+$('PM').onchange=()=>{setW();rebuild()};
+const LS='fer_projets';
+function lsGet(){try{return JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){return{}}}
+function lsSet(o){try{localStorage.setItem(LS,JSON.stringify(o));return true}catch(e){return false}}
+function snap(){return{v:1,name:$('PN').value||'Projet',date:new Date().toISOString(),params:{C:$('C').value,P:$('P').value,V:$('V').value,D:$('D').value,FN:$('FN').value,PM:$('PM').value,M:$('M').value},nb:{...NB},fx:JSON.parse(JSON.stringify(FX)),plans:plans.map(p=>({name:p.name,mult:p.mult,on:p.on,beton:p.beton,ex:p.ex,rows:p.rows.map(x=>({b:x.b,p:x.p,d:x.d,n:x.n,L:x.L}))}))}}
+function loadProj(s){if(!s||!Array.isArray(s.plans))throw new Error('fichier projet invalide');
+ Object.assign(NB,s.nb||{});FX=s.fx&&s.fx.b?s.fx:newFX();for(const k in s.params||{})if($(k))$(k).value=s.params[k];$('PN').value=s.name||'Projet';
+ plans=s.plans.map(p=>({name:p.name,mult:Math.max(1,+p.mult||1),on:p.on!==false,beton:p.beton,ex:p.ex,rows:(p.rows||[]).map(x=>({b:String(x.b),p:String(x.p),d:+x.d,n:+x.n,L:+x.L}))}));
+ man=plans.find(p=>p.name==='Saisie manuelle')||null;setW();drawW();drawMan();rebuild();if(s.params&&s.params.V!==undefined)$('V').value=s.params.V;render()}
+function drawPj(){const o=lsGet(),k=Object.keys(o).sort((a,b)=>String(o[b].date).localeCompare(String(o[a].date)));
+ $('pj').innerHTML=k.length?'<tr><th>Projet enregistré</th><th>Date</th><th></th></tr>'+k.map(n=>`<tr><td>${esc(n)}</td><td>${esc(String(o[n].date||'').slice(0,10))}</td><td><button data-pl='${esc(n)}'>Charger</button> <button data-px='${esc(n)}'>Supprimer</button></td></tr>`).join(''):'<tr><td>Aucun projet enregistré sur cet appareil.</td></tr>'}
+async function saveFile(name,data,type){const dl=window.claude?await claude.use('downloads'):null;if(dl){await dl.save({filename:name,data});return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+$('ps').onclick=()=>{const s=snap(),o=lsGet();o[s.name]=s;$('pm').textContent=lsSet(o)?'Projet « '+s.name+' » enregistré sur cet appareil.':'Enregistrement impossible sur cet appareil : télécharge le fichier projet à la place.';drawPj()};
+$('pdw').onclick=async()=>{try{const s=snap();await saveFile((s.name.replace(/[^A-Za-z0-9_-]+/g,'_')||'projet')+'.json',new TextEncoder().encode(JSON.stringify(s)).buffer,'application/json');$('pm').textContent='Fichier projet généré.'}catch(e){$('pm').textContent=e&&e.code==='declined'?'Téléchargement annulé.':'Impossible : '+(e&&e.message?e.message:e)}};
+$('pf').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;try{loadProj(JSON.parse(await fl.text()));$('pm').textContent='Projet « '+$('PN').value+' » chargé.'}catch(err){$('pm').textContent='Fichier illisible : '+err.message}e.target.value=''};
+document.addEventListener('click',e=>{const d=e.target.dataset;if(d.pl!==undefined){try{loadProj(lsGet()[d.pl]);$('pm').textContent='Projet « '+d.pl+' » chargé.'}catch(err){$('pm').textContent='Chargement impossible : '+err.message}}else if(d.px!==undefined){const o=lsGet();delete o[d.px];lsSet(o);drawPj()}});
+setW();drawW();drawPj();
+let LAST={};const OPT=()=>$('M').value==='o';
+const _render=render;render=function(){_render();$('hs').textContent=OPT()?f(LAST.o||0)+' kg à commander · base '+f(LAST.b||0)+' kg':f(LAST.b||0)+' kg à commander';$('so').hidden=!OPT();$('tb').classList.toggle('noopt',!OPT());$('ds').textContent='Voir le détail des propositions ('+(LAST.n||0)+')';updBc()};
+$('rp2').onclick=()=>$('rp').click();
+let FX={b:{},ciment:'',sable:'',gravier:''},BCL=[];const newFX=()=>({b:{},ciment:'',sable:'',gravier:''});
+const has=v=>v!==undefined&&v!=='';const rnd=m=>m[0]==='ciment'?Math.ceil(m[3]-1e-9):Math.ceil(m[3]*2-1e-9)/2;
+function bcRows(){const mo=$('M').value,Cl=C(),P=+$('P').value||0;return BCL.map(a=>{const calc=mo==='o'?a[2]:a[1],fx=FX.b[a[0]],h=has(fx),n=h?Math.max(0,+fx||0):calc,kg=n*Cl*a[3];return{d:a[0],calc,has:h,n,kg,mt:kg*P}})}
+function matCalc(){const v=+$('V').value||0,s=+$('D').value;return[['ciment','Ciment','sacs de 50 kg',v*s],['sable','Sable','m3',v*.4],['gravier','Gravier','m3',v*.8]]}
+function matFinal(){return matCalc().map(m=>{const fx=FX[m[0]],h=has(fx);return{nom:m[1],u:m[2],calc:m[3],has:h,n:h?Math.max(0,+fx||0):rnd(m)}})}
+function updBc(){const R=bcRows();let tc=0,tn=0,tk=0,tm=0,fx=false;const set=(a,v)=>{const el=document.querySelector(a);if(el)el.textContent=v};
+ R.forEach(r=>{tc+=r.calc;tn+=r.n;tk+=r.kg;tm+=r.mt;fx=fx||r.has;set(`[data-kg='${r.d}']`,f(r.kg));set(`[data-mt='${r.d}']`,f(r.mt))});
+ set('[data-tc]',tc);set('[data-tn]',tn);set('[data-tk]',f(tk));set('[data-tm]',f(tm));if(fx)$('hs').textContent=f(tk)+' kg à commander (quantités fixées)'}
+function drawBc(BC){BCL=BC;const mo=$('M').value;$('bc').innerHTML='<tr><th>Diamètre</th><th>Calculé (barres)</th><th>À commander (barres)</th><th>Poids (kg)</th><th>Montant (FCFA)</th></tr>'+BC.map(a=>{const c=mo==='o'?a[2]:a[1],v=FX.b[a[0]];return`<tr><td>HA ${a[0]}</td><td>${c}</td><td><input type='number' min='0' step='1' value='${v===undefined?'':esc(v)}' placeholder='${c}' data-fx='${a[0]}' aria-label='Quantité à commander, HA ${a[0]}'></td><td data-kg='${a[0]}'></td><td data-mt='${a[0]}'></td></tr>`}).join('')+'<tr><td><b>Total</b></td><td data-tc></td><td data-tn></td><td data-tk></td><td data-tm></td></tr>';updBc()}
+function drawMat(){$('bt').innerHTML='<div class="sc"><table><tr><th>Matériau</th><th>Calculé</th><th>À commander</th><th>Unité</th></tr>'+matCalc().map(m=>`<tr><td>${m[1]}</td><td>${f(m[3],1)}</td><td><input type='number' min='0' step='any' value='${esc(has(FX[m[0]])?FX[m[0]]:rnd(m))}' placeholder='${f(m[3],1)}' data-fm='${m[0]}' aria-label='Quantité à commander, ${m[1]}'></td><td>${m[2]}</td></tr>`).join('')+'</table></div>'}
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.fm!==undefined&&e.target.value===''){FX[d.fm]='';later(drawMat)}if(d.fx!==undefined||d.fm!==undefined)e.stopImmediatePropagation()},true);
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.fx!==undefined){FX.b[d.fx]=e.target.value;updBc()}else if(d.fm!==undefined)FX[d.fm]=e.target.value});
+$('pre').onclick=()=>{BCL.forEach(a=>{FX.b[a[0]]=String($('M').value==='o'?a[2]:a[1])});drawBc(BCL);drawMat()};
+$('clr').onclick=()=>{FX=newFX();drawBc(BCL);drawMat()};
+let DEF=false,pend=0;const _r2=render;
+const selOf=el=>{if(!el||el===document.body)return'';if(el.id)return'#'+el.id;const k=Object.keys(el.dataset);return k.length?el.tagName.toLowerCase()+k.map(a=>'[data-'+a+'="'+el.dataset[a]+'"]').join(''):''};
+const later=fn=>setTimeout(()=>{const a=document.activeElement,s=selOf(a),pos=a&&a.selectionStart;fn();if(s){const n=document.querySelector(s);if(n&&n!==document.activeElement){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}},0);
+render=function(){if(DEF){if(!pend){pend=1;later(()=>{pend=0;_r2()})}return}_r2()};
+const _dp=drawPlans;drawPlans=function(){DEF?later(_dp):_dp()};const _dm=drawMan;drawMan=function(){DEF?later(_dm):_dm()};
+document.addEventListener('change',()=>{DEF=true;setTimeout(()=>{DEF=false},0)},true);
+drawMan();setEx('long',false);
+const _ancien=()=>{const o=$('TX').value.split(String.fromCharCode(10)).map(s=>s.split(';')).filter(a=>a.length>=4&&+a[1]>0).map(a=>({b:'Saisie',p:a[0].trim(),d:+a[1],n:+a[2],L:+a[3].replace(',','.')}));
+ if(!o.length){$('im').textContent='Aucune ligne valide : écris marque;Ø;nombre;longueur.';return}};
+</script></body></html>
